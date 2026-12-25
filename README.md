@@ -6,7 +6,7 @@ PCCM Tools is a static website for pulmonary and critical care medicine clinical
 
 - `/asthma/` - Asthma Management
 - `/copd/` - COPD Management
-- `/ohca-ecpr-calc/` - Out-of-hospital ECPR Favorable Cerebral Performance Category (CPC) Calculator
+- `/ohca-ecpr-calc/` - ELSO-derived ECPR Calculator for survival to discharge and survival with CPC 1–2 (research only)
 - `/PERT-Team-Support/` - PERT Team Support
 - `/ODDS/` - ODDS Score for Prognosis in IPF (also reached through `/odds`)
 - `/ODDS/evidence/` - Expanded longitudinal ODDS project report

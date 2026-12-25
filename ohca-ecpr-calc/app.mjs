@@ -1,15 +1,14 @@
-import { frozenModel } from './model.mjs';
-import { predictFavorableOutcome } from './predict.mjs';
-import { bandFor, formatProbability } from './presentation.mjs';
+import { survivalModel } from './model.mjs?v=20261225';
+import { predictOutcome, estimates } from './predict.mjs?v=20261225';
+import { formatProbability } from './presentation.mjs?v=20261225';
 
 const form = document.getElementById('calculator');
 const el = id => document.getElementById(id);
-const fields = frozenModel.variables.map(name => form.elements.namedItem(name));
-const resultLabel = 'Predicted probability of survival to hospital discharge with a favorable CPC (CPC 1–2)';
+const fields = survivalModel.variables.map(name => form.elements.namedItem(name));
 
 function readInputs() {
   const values = {};
-  for (const name of frozenModel.variables) {
+  for (const name of survivalModel.variables) {
     const field = form.elements.namedItem(name);
     if (!field || field.value.trim() === '' || !field.checkValidity()) {
       const error = new Error('Complete all 10 fields with valid values. Unknown values cannot be entered as zero or “No.”');
@@ -22,9 +21,13 @@ function readInputs() {
 }
 
 function clearResult() {
-  el('resultCard').dataset.band = 'none';
   el('riskOut').textContent = '—';
-  el('noteOut').textContent = resultLabel;
+  el('cpcOut').hidden = false;
+  el('cpcOut').textContent = '—';
+  el('cnote').hidden = true;
+  el('stability').hidden = true;
+  el('stability').open = false;
+  el('limits').textContent = '';
   el('ageNote').hidden = true;
   el('formError').hidden = true;
   el('formError').textContent = '';
@@ -33,7 +36,7 @@ function clearResult() {
 
 function updateButtonState() {
   try {
-    predictFavorableOutcome(frozenModel, readInputs());
+    predictOutcome(survivalModel, readInputs());
     el('calcBtn').disabled = false;
   } catch {
     el('calcBtn').disabled = true;
@@ -50,11 +53,17 @@ form.addEventListener('submit', event => {
   event.preventDefault();
   clearResult();
   try {
-    const result = predictFavorableOutcome(frozenModel, readInputs());
-    const band = bandFor(result.probability);
-    el('resultCard').dataset.band = band.band;
-    el('riskOut').textContent = formatProbability(result.probability);
+    const result = estimates(readInputs());
+    el('riskOut').textContent = formatProbability(result.survival);
+    const shown = result.neuro !== null;
+    el('cpcOut').hidden = !shown;
+    el('cnote').hidden = shown;
+    if (shown) el('cpcOut').textContent = formatProbability(result.neuro);
+    el('limits').textContent = result.limits.map(formatProbability).join(' to ');
+    el('stability').hidden = false;
     el('ageNote').hidden = !result.ageTopcoded;
+    if(el('resultCard').getBoundingClientRect().bottom > window.innerHeight)
+      el('resultCard').scrollIntoView({block:'center',behavior:'instant'});
   } catch (error) {
     el('formError').textContent = error.message;
     el('formError').hidden = false;
@@ -68,6 +77,7 @@ form.addEventListener('submit', event => {
 form.addEventListener('reset', () => {
   clearResult();
   el('calcBtn').disabled = true;
+  el('about').open = false;
   document.querySelectorAll('.helpBtn').forEach(button => {
     el(button.dataset.help).hidden = true;
     button.setAttribute('aria-expanded', 'false');
@@ -82,9 +92,6 @@ document.querySelectorAll('.helpBtn').forEach(button => {
   });
 });
 
-if (location.hostname.endsWith('.pccmtools.pages.dev') || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
-  el('previewNotice').hidden = false;
-}
 // Do not retain an old prediction when the browser restores a page from history.
 window.addEventListener('pageshow', () => { clearResult(); updateButtonState(); });
 clearResult();

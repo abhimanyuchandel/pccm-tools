@@ -1,47 +1,23 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Out-of-hospital ECPR favorable CPC calculator</title>
-    <script>
-      // Keep preview traffic out of production analytics. Never send form values.
-      if (["pccmtools.org", "www.pccmtools.org", "pulmapps.org", "www.pulmapps.org"].includes(location.hostname)) {
-        window.dataLayer = window.dataLayer || [];
-        function gtag() { dataLayer.push(arguments); }
-        gtag("js", new Date());
-        gtag("config", "G-ND4PN2RZTR");
-        const analytics = document.createElement("script");
-        analytics.async = true;
-        analytics.src = "https://www.googletagmanager.com/gtag/js?id=G-ND4PN2RZTR";
-        document.head.append(analytics);
-      }
-    </script>
-    <link rel="icon" type="image/svg+xml" href="/assets/pccmapps.svg?v=20260408-3">
-    <link rel="icon" type="image/png" href="/assets/pccmapps.png">
-    <link rel="apple-touch-icon" href="/assets/pccmapps.png">
-    <link rel="stylesheet" href="/style.css?v=20260408-5">
-    <link rel="stylesheet" href="./calculator.css?v=20260921-3">
-  </head>
-  <body class="site-calc">
-    <main class="siteShell">
-      <header class="siteBar">
-        <a class="siteBrand" href="/">Home</a>
-        <p class="siteTagline">Out-of-hospital ECPR favorable CPC calculator</p>
-      </header>
-
-      <div class="card">
-        <p class="previewNotice" id="previewNotice" hidden>Preview for review only.</p>
-        <header class="hdr">
-          <h1>Out-of-hospital ECPR favorable CPC calculator</h1>
-          <p class="sub">
-            Estimates the probability of survival to hospital discharge with a favorable neurologic outcome
-            (Cerebral Performance Category [CPC] 1–2) in adults with out-of-hospital cardiac arrest supported
-            with extracorporeal cardiopulmonary resuscitation (ECPR).
-          </p>
-        </header>
-
-        <form id="calculator" novalidate autocomplete="off">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ELSO-derived ECPR Calculator | PCCMTools</title>
+  <meta name="description" content="Research calculator estimating survival to discharge and survival with favorable neurologic status after ECPR for out-of-hospital cardiac arrest in adults.">
+  <link rel="icon" type="image/svg+xml" href="/assets/pccmapps.svg?v=20260408-3">
+  <link rel="apple-touch-icon" href="/assets/pccmapps.png">
+  <link rel="stylesheet" href="./calculator.css?v=20261225">
+  <script type="module" src="./app.mjs?v=20261225"></script>
+</head>
+<body>
+<main>
+<header>
+<div class="siteBar"><a href="/" aria-label="PCCMTools home">‹ Home</a><b>FOR RESEARCH ONLY</b></div>
+<h1>ELSO-derived ECPR Calculator</h1>
+<p>Survival after extracorporeal cardiopulmonary resuscitation (ECPR) for out-of-hospital cardiac arrest in adults</p></header>
+<form id="calculator" novalidate autocomplete="off">
         <p class="entryNote" id="entryNote">Complete all 10 fields using information available at cannulation. Do not enter an unknown value as zero or “No.”</p>
         <section class="grid" aria-label="Clinical inputs" aria-describedby="entryNote">
           <label class="field">
@@ -52,16 +28,16 @@
           <label class="field">
             <span>Location of cardiac arrest</span>
             <select id="la_out_of_hospital" name="location" required>
-              <option value="" selected disabled>Choose...</option>
+              <option value="" selected disabled>Select…</option>
               <option value="0">Home / other</option>
-              <option value="1">Public place / outpatient healthcare / ambulance</option>
+              <option value="1">Public / healthcare / EMS</option>
             </select>
           </label>
 
           <label class="field">
             <span>Initial cardiac arrest rhythm</span>
             <select id="initial_rhythm" name="initial_rhythm" required>
-              <option value="" selected disabled>Choose...</option>
+              <option value="" selected disabled>Select…</option>
               <option value="0">Non-shockable (asystole / PEA)</option>
               <option value="1">Shockable (VF / pulseless VT)</option>
             </select>
@@ -78,13 +54,12 @@
               <button type="button" class="helpBtn" data-help="roscHelp" aria-controls="roscHelp" aria-expanded="false" aria-label="ROSC definition">?</button>
             </div>
             <select id="rosc_before_cannulation" name="rosc" required aria-describedby="roscHelp">
-              <option value="" selected disabled>Choose...</option>
+              <option value="" selected disabled>Select…</option>
               <option value="0">No</option>
               <option value="1">Yes</option>
             </select>
             <div class="helpText" id="roscHelp" hidden>
-              <strong>ROSC before cannulation</strong>: Return of spontaneous circulation (for at least 30 seconds)
-              achieved at any point <em>before</em> ECMO cannulation.
+              <strong>ROSC before cannulation.</strong> Return of spontaneous circulation for at least 30 seconds before cannulation.
             </div>
           </div>
 
@@ -94,13 +69,12 @@
               <button type="button" class="helpBtn" data-help="multiHelp" aria-controls="multiHelp" aria-expanded="false" aria-label="Multiple arrest definition">?</button>
             </div>
             <select id="multiple_cpa" name="multiple_arrests" required aria-describedby="multiHelp">
-              <option value="" selected disabled>Choose...</option>
+              <option value="" selected disabled>Select…</option>
               <option value="0">No</option>
               <option value="1">Yes</option>
             </select>
             <div class="helpText" id="multiHelp" hidden>
-              <strong>Multiple cardiac arrests</strong>: More than one distinct arrest episode during the event/course
-              (i.e., re-arrest after ROSC).
+              <strong>Multiple cardiac arrests.</strong> More than one distinct arrest episode during the same event, with a return of spontaneous circulation between arrests.
             </div>
           </div>
 
@@ -110,12 +84,12 @@
               <button type="button" class="helpBtn" data-help="solHelp" aria-controls="solHelp" aria-expanded="false" aria-label="Signs of life definition">?</button>
             </div>
             <select id="signs_of_life_pre_ecls" name="signs_of_life" required aria-describedby="solHelp">
-              <option value="" selected disabled>Choose...</option>
+              <option value="" selected disabled>Select…</option>
               <option value="0">No</option>
               <option value="1">Yes</option>
             </select>
             <div class="helpText" id="solHelp" hidden>
-              <strong>Signs of life</strong>: Any evidence of physiologic/neurologic activity before cannulation
+              <strong>Signs of life.</strong> Any evidence of physiologic/neurologic activity before cannulation
               (e.g., movement, gasping, respiratory effort).
             </div>
           </div>
@@ -131,7 +105,7 @@
               <button type="button" class="helpBtn" data-help="pulseHelp" aria-controls="pulseHelp" aria-expanded="false" aria-label="Pulse at cannulation definition">?</button>
             </div>
             <select id="pulse_at_cannulation" name="pulse" required aria-describedby="pulseHelp">
-              <option value="" selected disabled>Choose...</option>
+              <option value="" selected disabled>Select…</option>
               <option value="0">No</option>
               <option value="1">Yes</option>
             </select>
@@ -141,10 +115,10 @@
           <label class="field">
             <span>Rhythm at time of cannulation</span>
             <select id="cannulation_rhythm_collapsed" name="cannulation_rhythm" required>
-              <option value="" selected disabled>Choose...</option>
+              <option value="" selected disabled>Select…</option>
               <option value="0">Asystole</option>
               <option value="1">Pulseless electrical activity (PEA)</option>
-              <option value="2">Ventricular fibrillation / tachycardia (VF / VT)</option>
+              <option value="2">Ventricular fibrillation or VT</option>
               <option value="3">Other organized rhythm</option>
             </select>
           </label>
@@ -156,66 +130,27 @@
           <button id="resetBtn" type="reset" class="secondary">Reset</button>
         </section>
         </form>
-        <noscript><p class="formError">JavaScript is required to calculate a probability. No result is available while JavaScript is disabled.</p></noscript>
-
-        <section class="result" id="resultCard" aria-live="polite" aria-atomic="true" data-band="none">
-          <div class="big" id="riskOut">-</div>
-          <div class="small" id="noteOut">Predicted probability of survival with a favorable CPC (CPC 1-2)</div>
-          <p class="small" id="ageNote" hidden>Age was entered as 80 years or older and is calculated as 80.</p>
-        </section>
-        <p class="useNote">Research and education only. Independent external validation is required before clinical use. This estimates prognosis among ECPR recipients, not the benefit of ECPR or whether treatment should be withheld.</p>
-
-        <details class="about">
-          <summary>About this calculator</summary>
-          <div class="aboutBody">
-            <p>
-              <strong>Outcome definition (CPC).</strong><br>
-              The Cerebral Performance Category (CPC) scale is a commonly used measure of neurologic outcome following
-              cardiac arrest. CPC ranges from 1 to 5, where CPC 1 indicates good cerebral performance, CPC 2 moderate
-              disability but independent function, CPC 3 severe disability, CPC 4 vegetative state, and CPC 5 death.
-              In this calculator, a <em>favorable neurologic outcome</em> is defined as survival to hospital discharge
-              with a CPC of 1-2.
-            </p>
-
-            <p>
-              <strong>Model development.</strong><br>
-              This calculator was developed using data from adult patients supported with extracorporeal
-              cardiopulmonary resuscitation (ECPR). These data were derived from the Extracorporeal Life Support
-              Organization (ELSO) patient registry, which maintains a comprehensive registry of patients undergoing
-              extracorporeal life support at centers worldwide.
-            </p>
-
-            <p>
-              <strong>Authors.</strong><br>
-              Ahmad A. Abdul-Aziz, MD<br>
-              Abhimanyu Chandel, MD MAS<br>
-              Adam Green, MD MBA<br>
-              Chase Donaldson, MD<br>
-              Nitin Puri, MD<br>
-              Steven A. Conrad, MD PhD<br>
-              Christopher S. King, MD
-            </p>
-
-            <p>
-              <strong>Intended use.</strong><br>
-              This tool is intended to support clinical discussion, risk stratification, and shared decision-making. It
-              is <em>not</em> intended to be used in isolation to determine candidacy for ECPR or decisions about
-              life-sustaining therapy.
-            </p>
-
-            <p class="fine">
-              A link to the associated manuscript will be added here when it becomes available.
-            </p>
-
-            <p class="fine">
-              This calculator is provided for research and educational purposes only and has not been approved as a
-              medical device. Use does not replace expert clinical assessment.
-            </p>
-            <p class="updated">Last updated: <time datetime="2026-09-21">September 21, 2026</time></p>
-          </div>
-        </details>
-      </div>
-    </main>
-    <script type="module" src="./app.mjs?v=20260921-3"></script>
-  </body>
+<noscript>Enable JavaScript to use the calculator. Calculations run locally.</noscript>
+<section class="result" id="resultCard" aria-label="Estimated probabilities">
+ <div class="pair" aria-live="polite" aria-atomic="true">
+  <div class="measure"><div id="survLabel" class="outcome">Survival to hospital discharge</div><output class="big" id="riskOut" aria-labelledby="survLabel">—</output></div>
+  <div class="measure"><div id="neuroLabel" class="outcome">Survival to hospital discharge with favorable neurologic status (CPC 1–2)</div><output class="big" id="cpcOut" aria-labelledby="neuroLabel">—</output>
+   <p id="cnote" hidden>A reliable neurologic outcome estimate is unavailable for this combination of clinical characteristics.</p></div>
+ </div>
+ <p id="ageNote" class="small" hidden>The models use age 80 for anyone aged 80 years or older.</p>
+ <details id="stability" hidden>
+  <summary>How stable is the survival estimate?</summary>
+  <strong id="limits"></strong>
+  <p>This is the middle 95% of survival estimates for these inputs when we refitted the model in 1,000 samples of registry centers. It shows how much the estimate varied. It cannot tell us an individual patient’s true chance of survival.</p>
+ </details>
+</section>
+<p class="useNote"><strong>For research only.</strong> Independent validation is needed. These estimates cannot establish benefit from ECPR and must not guide eligibility or decisions to withhold or withdraw life-sustaining therapy.</p>
+<details id="about"><summary>About the calculator</summary>
+<p><strong>Model development.</strong> This calculator was developed using data from adult patients supported with extracorporeal cardiopulmonary resuscitation (ECPR). These data were derived from the Extracorporeal Life Support Organization (ELSO) patient registry, which maintains a comprehensive registry of patients undergoing extracorporeal life support at centers worldwide.</p>
+<p><strong>Survival to discharge.</strong> The primary model estimates survival to hospital discharge regardless of neurologic status. Survival was known for all 2,184 patients from 205 centers. Both estimates apply to adults who received ECPR. The second estimate gives the chance of both surviving and having favorable neurologic status at discharge.</p>
+<p><strong>Neurologic outcome.</strong> Favorable neurologic survival is defined as survival to hospital discharge with a Cerebral Performance Category (CPC) score of 1 or 2. Neurologic status was unavailable for 264 of 473 survivors in the development cohort. These missing outcomes were estimated using multiple imputation. Consequently, the neurologic outcome model is exploratory, and its estimated probabilities should be interpreted with particular caution.</p>
+<p><strong>Clinical inputs.</strong> Enter all ten values as known at cannulation. Both models use age 80 for patients aged 80 or older. EMS means emergency medical services. ROSC means return of spontaneous circulation. VF and VT denote ventricular fibrillation and ventricular tachycardia. Estimates for unusual combinations of inputs may be less reliable.</p>
+<p><strong>Privacy.</strong> Calculations run locally in your browser. No entered values are sent to a server.</p>
+<p class="date">Last updated <time datetime="2026-12-25">December 25, 2026</time></p></details></main>
+</body>
 </html>

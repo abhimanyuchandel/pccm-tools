@@ -1,4 +1,7 @@
-// Complete-entry equation adapter. No coefficients are bundled here.
+import { survivalModel, frozenModel as neurologicModel } from './model.mjs?v=20261225';
+import { resampled } from './survival-refits.mjs?v=20261225';
+
+// Both equations require the same ten inputs.
 // A verified, frozen model export is required; this is not clinical validation.
 const binary = ['location', 'multiple_arrests', 'initial_rhythm', 'rosc', 'signs_of_life', 'pulse'];
 const required = ['age', 'location', 'multiple_arrests', 'initial_rhythm', 'shocks',
@@ -16,7 +19,7 @@ function spline(x, knots) {
   return (cube(x-a)-cube(x-b)*(c-a)/(c-b)+cube(x-c)*(b-a)/(c-b))/(c-a)**2;
 }
 
-export function predictFavorableOutcome(model, inputs) {
+export function predictOutcome(model, inputs) {
   if (!model || !Number.isFinite(model.intercept) || !model.coefficients ||
       Object.keys(model.coefficients).length !== terms.length ||
       !terms.every(t => Number.isFinite(model.coefficients[t]))) throw new Error('A complete frozen model is required');
@@ -30,7 +33,7 @@ export function predictFavorableOutcome(model, inputs) {
   if (!Number.isInteger(inputs.shocks) || inputs.shocks < 0 || inputs.shocks > 100)
     throw new Error('Shock count must be an integer from 0 to 100');
   if (inputs.cpr_minutes < 0 || inputs.cpr_minutes > 350) throw new Error('CPR duration is outside the input range');
-  if (model.age_topcode !== 80) throw new Error('Unsupported age top-coding specification');
+  if ((model.age_cap ?? model.age_topcode) !== 80) throw new Error('Unsupported age top-coding specification');
   const age = Math.min(inputs.age,80);
   const x = {
     age_linear_10y: (age-50)/10,
@@ -51,4 +54,30 @@ export function predictFavorableOutcome(model, inputs) {
   const lp = model.intercept + terms.reduce((sum,t) => sum + x[t]*model.coefficients[t],0);
   const probability = lp >= 0 ? 1/(1+Math.exp(-lp)) : Math.exp(lp)/(1+Math.exp(lp));
   return {probability, ageTopcoded: inputs.age >= 80};
+}
+
+// Full-development fits for prediction stability. Only knots and coefficients are included.
+function survivalRange(d) {
+ const age=Math.min(80,d.age),cpr=d.cpr_minutes,r=d.cannulation_rhythm;
+ const x=[1,(age-50)/10,0,d.location,d.multiple_arrests,d.initial_rhythm,Math.log1p(d.shocks),
+          (cpr-60)/10,0,d.rosc,d.signs_of_life,d.pulse,+(r===1),+(r===2),+(r===3)];
+ const values=resampled.map(a=>{
+    x[2]=spline(age,a.slice(0,3))/10;
+    x[8]=spline(cpr,a.slice(3,6))/10;
+    let lp=0;
+    for (let j=0;j<15;j++) lp+=a[6+j]*x[j];
+    return 1/(1+Math.exp(-lp));
+ });
+ if(values.length!==1000||values.some(q=>!Number.isFinite(q)))throw Error('Unavailable stability estimates');
+ values.sort((a,b)=>a-b);
+ function pct(q){
+  const t=(values.length-1)*q,i=Math.floor(t);
+  return values[i]+(values[i+1]-values[i])*(t-i);
+ }
+ return [pct(.025),pct(.975)];
+}
+export function estimates(input) {
+ const s=predictOutcome(survivalModel,input),n=predictOutcome(neurologicModel,input);
+ return {survival:s.probability,neuro:n.probability<=s.probability?n.probability:null,
+         ageTopcoded:s.ageTopcoded,limits:survivalRange(input)};
 }
