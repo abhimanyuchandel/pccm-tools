@@ -573,22 +573,22 @@
             Optional: record a case discussion first. The captured text is scrubbed for likely identifiers and merged with key structured inputs into a copy-ready narrative for external AI tools.
           </p>
           <p class="hint">
-            Mobile note: native phone keyboard dictation inside the text box is often more accurate than browser-based live listening. If live capture is inconsistent on your phone, tap into the narrative box and use the device microphone on the keyboard.
+            Speech recognition runs on your device when supported. If the browser needs a speech language pack, enable it first, then start listening. Otherwise, enter the narrative manually.
           </p>
           <p class="privacy-callout">
             Reminder: during case discussion, avoid patient identifiers such as name, medical record number, birth date, and similar details.
           </p>
           <div class="toolbar">
-            <button id="start-listening" type="button" class="btn btn-primary">Start Listening</button>
+            <button id="start-listening" type="button" class="btn btn-primary" disabled>Start Listening</button>
             <button id="stop-listening" type="button" class="btn btn-secondary" disabled>Stop Listening</button>
             <button id="scrub-transcript" type="button" class="btn btn-secondary">Scrub Text</button>
             <button id="clear-transcript" type="button" class="btn btn-secondary">Clear</button>
           </div>
-          <p id="listening-status" class="status">Microphone transcription idle.</p>
+          <p id="listening-status" class="status" role="status" aria-live="polite">Checking on-device speech recognition…</p>
           <div class="grid score-block">
             <div class="field full">
               <label for="case-narrative">De-identified case narrative (editable)</label>
-              <textarea id="case-narrative" class="case-text" placeholder="Paste or dictate a de-identified case presentation." autocapitalize="sentences" autocorrect="on" spellcheck="true"></textarea>
+              <textarea id="case-narrative" class="case-text" placeholder="Enter a de-identified case presentation or use on-device dictation." autocapitalize="sentences" autocorrect="on" spellcheck="true"></textarea>
             </div>
           </div>
           <p id="phi-status" class="status"></p>
@@ -1108,7 +1108,10 @@
       listening: false,
       latestScrubFindings: [],
       interimText: "",
-      manualStop: false
+      manualStop: false,
+      localOptions: null,
+      localStatus: "checking",
+      restartTimer: null
     };
 
     function value(id) {
@@ -1379,21 +1382,111 @@
       return englishCandidate || candidates[0] || "en-US";
     }
 
+    // Require actual browser support for local recognition before enabling capture.
+    // Never assign processLocally on an older object that does not implement it.
+    function showLocalRecognitionStatus(status, message, warning = false) {
+      aiState.localStatus = status;
+      const installable = status === "downloadable" || status === "downloading";
+      startListeningEl.textContent = installable ? "Enable On-Device Dictation"
+        : status === "retry" ? "Check On-Device Dictation" : "Start Listening";
+      startListeningEl.disabled = aiState.listening ||
+        !(status === "available" || installable || status === "retry");
+      stopListeningEl.disabled = !aiState.listening || aiState.manualStop;
+      listeningStatusEl.className = warning ? "status status-warn" : "status";
+      listeningStatusEl.textContent = message;
+    }
+
+    async function checkLocalRecognition() {
+      if (!aiState.recognition || !aiState.localOptions) return;
+      showLocalRecognitionStatus("checking", "Checking on-device speech recognition…");
+      try {
+        if (aiState.recognition.processLocally !== true) {
+          throw new Error("On-device recognition is not enabled.");
+        }
+        const status = await SpeechRecognitionCtor.available(aiState.localOptions);
+        if (status === "available") {
+          showLocalRecognitionStatus(status, "On-device dictation ready.");
+        } else if (status === "downloadable" || status === "downloading") {
+          showLocalRecognitionStatus(status, "Enable the on-device speech language pack before listening.");
+        } else {
+          showLocalRecognitionStatus("unavailable", "On-device dictation is unavailable. Enter the narrative manually.", true);
+        }
+      } catch (err) {
+        showLocalRecognitionStatus("unavailable", "On-device dictation is unavailable. Enter the narrative manually.", true);
+      }
+    }
+
+    async function installLocalRecognition() {
+      // Called directly from a button click: some browsers require user activation.
+      showLocalRecognitionStatus("checking", "Preparing on-device speech recognition…");
+      try {
+        const installed = await SpeechRecognitionCtor.install(aiState.localOptions);
+        if (!installed) {
+          showLocalRecognitionStatus("retry", "On-device speech setup was not completed. Check again or enter text manually.", true);
+          return;
+        }
+        await checkLocalRecognition();
+        // Installation never opens the microphone; a separate Start Listening click is required.
+      } catch (err) {
+        showLocalRecognitionStatus("retry", "On-device speech setup was not completed. Check again or enter text manually.", true);
+      }
+    }
+
+    function cancelLocalRestart() {
+      if (aiState.restartTimer !== null) {
+        window.clearTimeout(aiState.restartTimer);
+        aiState.restartTimer = null;
+      }
+    }
+
+    function finishLocalListening(message, warning = false, retry = false) {
+      cancelLocalRestart();
+      aiState.listening = false;
+      aiState.manualStop = true;
+      showLocalRecognitionStatus(retry ? "retry" : aiState.localStatus, message, warning);
+    }
+
+    function startLocalRecognition(recognition) {
+      // All initial and mobile restart paths use this guard; no remote fallback.
+      if (aiState.recognition !== recognition || aiState.localStatus !== "available" ||
+          !aiState.listening || aiState.manualStop || recognition.processLocally !== true) {
+        throw new Error("On-device speech recognition is unavailable.");
+      }
+      recognition.start();
+    }
+
     function setupSpeechRecognition() {
-      if (!SpeechRecognitionCtor) {
-        startListeningEl.disabled = true;
-        stopListeningEl.disabled = true;
-        listeningStatusEl.className = "status status-warn";
-        listeningStatusEl.textContent = "Browser speech recognition is unavailable. Paste narrative manually, then scrub.";
+      if (!window.isSecureContext || !SpeechRecognitionCtor ||
+          typeof SpeechRecognitionCtor.available !== "function" ||
+          typeof SpeechRecognitionCtor.install !== "function") {
+        showLocalRecognitionStatus("unavailable", "On-device dictation is unavailable. Enter the narrative manually.", true);
         return;
       }
-      const recognition = new SpeechRecognitionCtor();
-      recognition.continuous = !isMobileDevice;
-      recognition.interimResults = !isMobileDevice;
-      recognition.lang = preferredRecognitionLanguage();
-      if ("maxAlternatives" in recognition) {
-        recognition.maxAlternatives = 1;
+      let recognition;
+      try {
+        recognition = new SpeechRecognitionCtor();
+        if (!("processLocally" in recognition)) {
+          throw new Error("Browser does not support on-device recognition.");
+        }
+        recognition.processLocally = true;
+        if (recognition.processLocally !== true) {
+          throw new Error("Browser did not enable on-device recognition.");
+        }
+        recognition.continuous = !isMobileDevice;
+        recognition.interimResults = !isMobileDevice;
+        recognition.lang = preferredRecognitionLanguage();
+        if ("maxAlternatives" in recognition) {
+          recognition.maxAlternatives = 1;
+        }
+      } catch (err) {
+        showLocalRecognitionStatus("unavailable", "On-device dictation is unavailable. Enter the narrative manually.", true);
+        return;
       }
+      aiState.localOptions = {
+        langs: [recognition.lang],
+        processLocally: true,
+        quality: "dictation"
+      };
 
       recognition.onresult = (event) => {
         let finalText = "";
@@ -1415,49 +1508,38 @@
         }
 
         aiState.interimText = interimText.trim();
-        if (aiState.interimText.length) {
+        if (aiState.interimText.length && !aiState.manualStop) {
           listeningStatusEl.className = "status";
-          listeningStatusEl.textContent = `Listening... interim text captured (not saved until finalized).`;
+          listeningStatusEl.textContent = "Listening on-device… interim text captured (not saved until finalized).";
         }
       };
 
       recognition.onerror = (event) => {
-        listeningStatusEl.className = "status status-warn";
-        listeningStatusEl.textContent = `Microphone transcription error: ${event.error || "unknown"}.`;
-        aiState.manualStop = true;
-        aiState.listening = false;
-        startListeningEl.disabled = false;
-        stopListeningEl.disabled = true;
+        finishLocalListening(`On-device transcription error: ${event.error || "unknown"}. Check again or enter text manually.`, true, true);
       };
 
       recognition.onend = () => {
         if (aiState.listening && !aiState.manualStop && isMobileDevice) {
           listeningStatusEl.className = "status";
-          listeningStatusEl.textContent = "Listening... mobile microphone restarted for the next phrase.";
-          window.setTimeout(() => {
+          listeningStatusEl.textContent = "Listening on-device… waiting for the next phrase.";
+          aiState.restartTimer = window.setTimeout(() => {
+            aiState.restartTimer = null;
+            if (!aiState.listening || aiState.manualStop) return;
             try {
-              recognition.start();
+              startLocalRecognition(recognition);
             } catch (err) {
-              aiState.listening = false;
-              aiState.manualStop = true;
-              startListeningEl.disabled = false;
-              stopListeningEl.disabled = true;
-              listeningStatusEl.className = "status status-warn";
-              listeningStatusEl.textContent = `Mobile microphone restart failed: ${err.message}`;
+              finishLocalListening("On-device recognition could not restart. Check again or enter text manually.", true, true);
             }
           }, 250);
           return;
         }
-        aiState.listening = false;
-        startListeningEl.disabled = false;
-        stopListeningEl.disabled = true;
-        if (!listeningStatusEl.classList.contains("status-warn")) {
-          listeningStatusEl.className = "status";
-          listeningStatusEl.textContent = "Microphone transcription idle.";
+        if (aiState.localStatus === "available") {
+          finishLocalListening("On-device dictation ready.");
         }
       };
 
       aiState.recognition = recognition;
+      void checkLocalRecognition();
     }
 
     function renderAlerts(items) {
@@ -3204,35 +3286,41 @@
 
     startListeningEl.addEventListener("click", () => {
       if (!aiState.recognition || aiState.listening) return;
+      if (aiState.localStatus === "downloadable" || aiState.localStatus === "downloading") {
+        void installLocalRecognition();
+        return;
+      }
+      if (aiState.localStatus === "retry") {
+        void checkLocalRecognition();
+        return;
+      }
+      if (aiState.localStatus !== "available") return;
       try {
-        listeningStatusEl.className = "status";
-        listeningStatusEl.textContent = isMobileDevice
-          ? "Listening... avoid patient identifiers. On phones, speak in short phrases for best capture."
-          : "Listening... avoid patient identifiers in case discussion.";
         aiState.manualStop = false;
         aiState.listening = true;
-        startListeningEl.disabled = true;
-        stopListeningEl.disabled = false;
-        aiState.recognition.start();
+        showLocalRecognitionStatus("available", isMobileDevice
+          ? "Listening on-device… avoid patient identifiers. Speak in short phrases."
+          : "Listening on-device… avoid patient identifiers in case discussion.");
+        startLocalRecognition(aiState.recognition);
       } catch (err) {
-        aiState.manualStop = true;
-        aiState.listening = false;
-        startListeningEl.disabled = false;
-        stopListeningEl.disabled = true;
-        listeningStatusEl.className = "status status-warn";
-        listeningStatusEl.textContent = `Unable to start microphone transcription: ${err.message}`;
+        finishLocalListening("Unable to start on-device transcription. Check again or enter text manually.", true, true);
       }
     });
 
     stopListeningEl.addEventListener("click", () => {
-      if (!aiState.recognition || !aiState.listening) return;
+      if (!aiState.recognition || !aiState.listening || aiState.manualStop) return;
       aiState.manualStop = true;
-      aiState.recognition.stop();
-      listeningStatusEl.className = "status";
-      listeningStatusEl.textContent = "Microphone stopped.";
-      aiState.listening = false;
-      startListeningEl.disabled = false;
+      if (aiState.restartTimer !== null) {
+        finishLocalListening("On-device dictation stopped.");
+        return;
+      }
       stopListeningEl.disabled = true;
+      listeningStatusEl.textContent = "Stopping on-device dictation…";
+      try {
+        aiState.recognition.stop();
+      } catch (err) {
+        finishLocalListening("On-device dictation stopped.", true, true);
+      }
     });
 
     scrubTranscriptEl.addEventListener("click", () => {
